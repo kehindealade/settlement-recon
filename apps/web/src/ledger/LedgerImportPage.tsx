@@ -61,7 +61,7 @@ export function LedgerImportPage() {
         ) : (
           <>
             <span className="font-medium">Drop a CSV here or click to choose</span>
-            <span className="mt-1 text-xs text-slate-500">Up to 200 MB</span>
+            <span className="mt-1 text-xs text-slate-500">Up to 20 MB</span>
           </>
         )}
       </label>

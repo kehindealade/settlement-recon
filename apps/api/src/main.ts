@@ -27,6 +27,13 @@ async function bootstrap() {
   SwaggerModule.setup('api', app, document);
 
   await app.listen(Number(process.env.PORT || 3000), '0.0.0.0');
+
+  // render's free plan sleeps after 15 idle minutes; a request through the public url keeps it awake
+  if (process.env.KEEP_ALIVE === 'true' && process.env.RENDER_EXTERNAL_URL) {
+    setInterval(() => {
+      fetch(`${process.env.RENDER_EXTERNAL_URL}/health`).catch(() => undefined);
+    }, 10 * 60 * 1000);
+  }
 }
 
 void bootstrap();

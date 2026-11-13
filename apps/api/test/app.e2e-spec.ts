@@ -42,6 +42,7 @@ describe('Settlement Reconciliation API (e2e)', () => {
     await app.init();
     apiKey = process.env.API_KEY ?? '';
 
+    process.env.RUN_WORKER = 'true';
     worker = await Test.createTestingModule({ imports: [WorkerModule] }).compile();
     await worker.init();
   });

@@ -21,11 +21,15 @@ import { ProcessedBatch } from './worker/processed-batch.entity';
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         type: 'postgres' as const,
-        host: config.get<string>('DB_HOST', 'localhost'),
-        port: Number(config.get<string>('DB_PORT', '5432')),
-        username: config.get<string>('DB_USERNAME', 'recon'),
-        password: config.get<string>('DB_PASSWORD', 'recon'),
-        database: config.get<string>('DB_DATABASE', 'recon'),
+        ...(config.get<string>('DATABASE_URL')
+          ? { url: config.get<string>('DATABASE_URL'), ssl: { rejectUnauthorized: false } }
+          : {
+            host: config.get<string>('DB_HOST', 'localhost'),
+            port: Number(config.get<string>('DB_PORT', '5432')),
+            username: config.get<string>('DB_USERNAME', 'recon'),
+            password: config.get<string>('DB_PASSWORD', 'recon'),
+            database: config.get<string>('DB_DATABASE', 'recon'),
+          }),
         entities: [
           LedgerEntry, SettlementFile, SettlementLine,
           ReconciliationRun, ReconciliationBreak, ProcessedBatch,

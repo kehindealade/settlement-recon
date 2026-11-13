@@ -44,6 +44,17 @@ API docs: [http://localhost:3000/api](http://localhost:3000/api)
 
 Postgres and Redis are published on 5433 and 6380 so they don't clash with other local projects.
 
+## Deploy (free)
+
+`render.yaml` sets up the dashboard as a Render static site, the API as a free web service and a free Key Value (Redis). Postgres and file storage come from Supabase, RabbitMQ from CloudAMQP's free plan.
+
+1. Supabase: create a project, copy the **Session pooler** connection string, create a private `settlements` storage bucket, enable S3 access and create an access key.
+2. CloudAMQP: create a free Little Lemur instance and copy its AMQP URL.
+3. Render: New → Blueprint, pick this repo, then fill in `DATABASE_URL`, `RABBITMQ_URL` and the `S3_*` values when asked.
+4. Copy the generated `API_KEY` from the API service's Environment tab to connect from the dashboard.
+
+On the free web service the worker runs inside the API (`RUN_WORKER=true`), and `KEEP_ALIVE=true` pings the public `/health` every 10 minutes so it doesn't sleep.
+
 ## Sample Data
 
 ```bash

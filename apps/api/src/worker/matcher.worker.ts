@@ -1,4 +1,5 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { FinalizerService } from './finalizer.service';
 import { ProcessedBatch } from './processed-batch.entity';
@@ -23,9 +24,11 @@ export class MatcherWorker implements OnApplicationBootstrap {
     private readonly finalizer: FinalizerService,
     private readonly queue: QueueService,
     private readonly redis: RedisService,
+    private readonly config: ConfigService,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
+    if (this.config.get<string>('RUN_WORKER') !== 'true') return;
     await this.queue.consume<MatchMessage>(
       'rows.match',
       (message) => this.match(message),

@@ -24,6 +24,7 @@ export class ParserWorker implements OnApplicationBootstrap {
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
+    if (this.config.get<string>('RUN_WORKER') !== 'true') return;
     await this.queue.consume<{ runId: string }>(
       'file.parse',
       ({ runId }) => this.parse(runId),

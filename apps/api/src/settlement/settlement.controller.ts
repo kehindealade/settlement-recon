@@ -26,7 +26,7 @@ export class SettlementController {
       },
     },
   })
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 200 * 1024 * 1024 } }))
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 20 * 1024 * 1024 } }))
   @Post()
   upload(@Body() dto: UploadSettlementDto, @UploadedFile() file?: Express.Multer.File) {
     return this.settlements.upload(dto, file);
