@@ -1,0 +1,16 @@
+{
+  "name": "settlement-recon",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w apps/api && npm run build -w apps/web",
+    "start:api": "npm run start:prod -w apps/api",
+    "start:worker": "npm run start:worker -w apps/api",
+    "dev:web": "npm run dev -w apps/web",
+    "test": "npm test -w apps/api",
+    "test:e2e": "npm run test:e2e -w apps/api && npm run test:e2e -w apps/web"
+  }
+}
