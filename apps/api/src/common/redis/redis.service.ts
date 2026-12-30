@@ -37,6 +37,11 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  async remove(key: string): Promise<void> {
+    if (!this.client.isReady) return;
+    await this.client.del(key).catch(() => undefined);
+  }
+
   async increment(key: string, seconds: number): Promise<void> {
     if (!this.client.isReady) return;
 

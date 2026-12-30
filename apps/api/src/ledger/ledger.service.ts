@@ -1,8 +1,8 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { parse } from 'csv-parse';
+import { CsvError, parse } from 'csv-parse';
 import { LedgerEntry } from './ledger-entry.entity';
-import { koboToNaira, nairaToKobo, Provider } from '../settlement/providers';
+import { checkLimits, koboToNaira, nairaToKobo, Provider } from '../settlement/providers';
 
 @Injectable()
 export class LedgerService {
@@ -31,12 +31,16 @@ export class LedgerService {
           throw new BadRequestException(`Row ${received}: invalid amount`);
         }
 
-        chunk.push({
-          reference: record.reference, provider,
-          amount: koboToNaira(nairaToKobo(record.amount)),
-          currency: (record.currency || 'NGN').toUpperCase(),
-          transactionDate,
-        });
+        const amount = koboToNaira(nairaToKobo(record.amount));
+        const currency = (record.currency || 'NGN').toUpperCase();
+        try {
+          if (record.reference.includes('\0')) throw new Error('Reference has a nul character');
+          checkLimits({ reference: record.reference, amount, currency });
+        } catch (error) {
+          throw new BadRequestException(`Row ${received}: ${(error as Error).message}`);
+        }
+
+        chunk.push({ reference: record.reference, provider, amount, currency, transactionDate });
         if (chunk.length === 5000) {
           inserted += await this.insert(manager, chunk);
           chunk = [];
@@ -45,6 +49,9 @@ export class LedgerService {
       if (chunk.length) inserted += await this.insert(manager, chunk);
 
       return { received, inserted, skipped: received - inserted };
+    }).catch((error) => {
+      if (error instanceof CsvError) throw new BadRequestException(error.message);
+      throw error;
     });
   }
 

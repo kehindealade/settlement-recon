@@ -8,8 +8,8 @@ Reconciles Paystack, Flutterwave and VFD settlement files against an internal le
 * **Breaks:** Amount mismatches, missing in ledger, missing at provider, duplicates and invalid rows, each resolvable with a note.
 * **Money:** Stored as `numeric(14,2)`, compared in integer kobo with `BigInt`. No floats.
 * **Workers:** Streaming CSV parser and matcher workers over RabbitMQ, run as many as you like.
-* **Data Integrity:** Same file uploaded twice returns the first run, redelivered batches are skipped, duplicate lines are caught by a unique index.
-* **Failures:** Retry queue with a 5s delay, dead-letter queue after 5 attempts, and the run is marked `FAILED` with the reason.
+* **Data Integrity:** Same file uploaded twice returns the first run, or runs it again if it failed. Redelivered batches are skipped, duplicate lines are caught by a unique index.
+* **Failures:** Retry queue with a 5s delay, dead-letter queue after 5 attempts, and the run is marked `FAILED` with the reason. A failed run leaves no lines behind, and a worker exits if RabbitMQ closes its connection so the host restarts it.
 * **Dashboard:** Live run progress, break filters by type and state, inline resolution, drag and drop uploads.
 * **Sample Data:** Testers generate realistic provider files in the browser with chosen problems planted, preview and download them, send them through the API and see expected against actual counts.
 

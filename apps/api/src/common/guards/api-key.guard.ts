@@ -22,7 +22,7 @@ export class ApiKeyGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<Request>();
     const expected = Buffer.from(this.config.getOrThrow<string>('API_KEY'));
     const provided = Buffer.from(request.header('x-api-key') ?? '');
-    if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) {
+    if (!expected.length || provided.length !== expected.length || !timingSafeEqual(provided, expected)) {
       throw new UnauthorizedException('Invalid API key');
     }
     return true;

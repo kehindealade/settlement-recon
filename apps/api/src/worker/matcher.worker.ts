@@ -4,6 +4,8 @@ import { DataSource } from 'typeorm';
 import { FinalizerService } from './finalizer.service';
 import { ProcessedBatch } from './processed-batch.entity';
 import { BreakType, ReconciliationBreak } from '../run/reconciliation-break.entity';
+import { ReconciliationRun, RunStatus } from '../run/reconciliation-run.entity';
+import { lockRun } from '../run/clear-run';
 import { MatchStatus } from '../settlement/settlement-line.entity';
 import { nairaToKobo, Provider, SettlementRow } from '../settlement/providers';
 import { LedgerEntry } from '../ledger/ledger-entry.entity';
@@ -38,6 +40,10 @@ export class MatcherWorker implements OnApplicationBootstrap {
 
   async match(message: MatchMessage) {
     const processed = await this.dataSource.transaction(async (manager) => {
+      await lockRun(manager, message.runId, 'shared');
+      const run = await manager.findOneBy(ReconciliationRun, { id: message.runId });
+      if (!run || run.status === RunStatus.FAILED) return false;
+
       const claimed = await manager
         .createQueryBuilder()
         .insert()

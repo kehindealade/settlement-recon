@@ -89,8 +89,25 @@ function vfd(row: Record<string, string>): SettlementRow {
   };
 }
 
+// what the database columns can hold
+export function checkLimits(row: { reference: string; amount: string; currency: string }) {
+  if (row.reference.length > 100) throw new Error('Reference is longer than 100 characters');
+  if (!/^[A-Z]{3}$/.test(row.currency)) throw new Error(`Invalid currency: ${row.currency}`);
+  if (row.amount.replace('-', '').length > 15) throw new Error(`Amount is too large: ${row.amount}`);
+}
+
+function checked(adapter: (row: Record<string, string>) => SettlementRow) {
+  return (raw: Record<string, string>) => {
+    if (Object.entries(raw).flat().some((value) => value.includes('\0'))) throw new Error('Row has a nul character');
+    const row = adapter(raw);
+    checkLimits({ reference: row.providerReference, amount: row.amount, currency: row.currency });
+    checkLimits({ reference: row.providerReference, amount: row.fee, currency: row.currency });
+    return row;
+  };
+}
+
 export const adapters: Record<Provider, (row: Record<string, string>) => SettlementRow> = {
-  [Provider.PAYSTACK]: paystack,
-  [Provider.FLUTTERWAVE]: flutterwave,
-  [Provider.VFD]: vfd,
+  [Provider.PAYSTACK]: checked(paystack),
+  [Provider.FLUTTERWAVE]: checked(flutterwave),
+  [Provider.VFD]: checked(vfd),
 };

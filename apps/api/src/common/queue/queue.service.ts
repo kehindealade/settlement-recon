@@ -1,4 +1,4 @@
-import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as amqp from 'amqplib';
 
@@ -8,6 +8,7 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
   private channel!: amqp.ConfirmChannel;
   private readonly consumerTags: string[] = [];
   private inFlight = 0;
+  private closing = false;
 
   constructor(private readonly config: ConfigService) {}
 
@@ -15,6 +16,12 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
     this.connection = await amqp.connect(
       this.config.get<string>('RABBITMQ_URL', 'amqp://guest:guest@localhost:5672'),
     );
+    // a broker restart closes us without an error. exit so the host starts us again, or nothing would be consumed
+    this.connection.on('close', () => {
+      if (this.closing) return;
+      new Logger(QueueService.name).error('RabbitMQ closed the connection, exiting');
+      process.exit(1);
+    });
     this.channel = await this.connection.createConfirmChannel();
     await this.channel.prefetch(Number(this.config.get<string>('WORKER_PREFETCH', '4')));
     for (const queue of ['file.parse', 'rows.match']) {
@@ -32,6 +39,7 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
   }
 
   async onModuleDestroy(): Promise<void> {
+    this.closing = true;
     for (const tag of this.consumerTags) {
       await this.channel.cancel(tag).catch(() => undefined);
     }
@@ -77,7 +85,6 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
         this.channel.ack(message);
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
-        const dead = payload === undefined || attempt >= 5;
         try {
           if (payload === undefined) {
             this.channel.sendToQueue(`${queue}.dead`, message.content, {
@@ -85,15 +92,16 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
               headers: { 'x-error': reason },
             });
           } else {
-            await this.send(dead ? `${queue}.dead` : `${queue}.retry`, payload, attempt + 1, reason);
+            const body = payload;
+            // not dead until the run is marked failed, otherwise it would look like it's still running
+            const dead = attempt >= 5 && await onDead(body, reason).then(() => true, () => false);
+            await this.send(dead ? `${queue}.dead` : `${queue}.retry`, body, attempt + 1, reason);
           }
           await this.flush();
           this.channel.ack(message);
         } catch {
           this.channel.nack(message, false, true);
-          return;
         }
-        if (dead && payload !== undefined) await onDead(payload, reason).catch(() => undefined);
       } finally {
         this.inFlight--;
       }

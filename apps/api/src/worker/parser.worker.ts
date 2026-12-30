@@ -1,7 +1,7 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { parse } from 'csv-parse';
 import { FinalizerService } from './finalizer.service';
 import { ReconciliationRun, RunStatus } from '../run/reconciliation-run.entity';
@@ -11,12 +11,19 @@ import { adapters, SettlementRow } from '../settlement/providers';
 import { QueueService } from '../common/queue/queue.service';
 import { StorageService } from '../common/storage/storage.service';
 
+// postgres can't store a nul character
+const withoutNul = (value: string) => value.replaceAll('\0', '');
+const cleanRow = (row: Record<string, string>) => Object.fromEntries(
+  Object.entries(row).map(([key, value]) => [withoutNul(key), withoutNul(value)]),
+);
+
 @Injectable()
 export class ParserWorker implements OnApplicationBootstrap {
   constructor(
     @InjectRepository(ReconciliationRun) private readonly runs: Repository<ReconciliationRun>,
     @InjectRepository(SettlementFile) private readonly files: Repository<SettlementFile>,
     @InjectRepository(ReconciliationBreak) private readonly breaks: Repository<ReconciliationBreak>,
+    private readonly dataSource: DataSource,
     private readonly finalizer: FinalizerService,
     private readonly storage: StorageService,
     private readonly queue: QueueService,
@@ -57,7 +64,7 @@ export class ParserWorker implements OnApplicationBootstrap {
       } catch (error) {
         invalid.push(this.breaks.create({
           runId, type: BreakType.INVALID_ROW,
-          details: { row: totalRows, error: (error as Error).message, raw: record },
+          details: { row: totalRows, error: withoutNul((error as Error).message), raw: cleanRow(record) },
         }));
       }
       if (rows.length === batchSize) {
@@ -74,15 +81,15 @@ export class ParserWorker implements OnApplicationBootstrap {
     }
     await this.queue.flush();
 
-    await this.breaks.delete({ runId, type: BreakType.INVALID_ROW });
-    await this.breaks.save(invalid, { chunk: 1000 });
-
-    await this.runs.update({ id: run.id, status: RunStatus.PARSING }, {
-      status: RunStatus.MATCHING,
-      totalRows,
-      totalBatches: batches,
-      invalidCount: invalid.length,
-      parsedAt: new Date(),
+    await this.dataSource.transaction(async (manager) => {
+      const parsed = await manager.update(ReconciliationRun, { id: run.id, status: RunStatus.PARSING }, {
+        status: RunStatus.MATCHING,
+        totalRows,
+        totalBatches: batches,
+        invalidCount: invalid.length,
+        parsedAt: new Date(),
+      });
+      if (parsed.affected) await manager.save(ReconciliationBreak, invalid, { chunk: 1000 });
     });
     await this.finalizer.tryFinalize(run.id);
   }
