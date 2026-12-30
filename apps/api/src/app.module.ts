@@ -40,8 +40,7 @@ import { FinalizerService } from './worker/finalizer.service';
           LedgerEntry, SettlementFile, SettlementLine,
           ReconciliationRun, ReconciliationBreak, ProcessedBatch,
         ],
-        synchronize: config.get<string>('NODE_ENV') !== 'production' &&
-          config.get<string>('DB_SYNC') === 'true',
+        synchronize: config.get<string>('DB_SYNC') === 'true',
       }),
     }),
     TypeOrmModule.forFeature([ReconciliationRun, ReconciliationBreak, SettlementFile]),
